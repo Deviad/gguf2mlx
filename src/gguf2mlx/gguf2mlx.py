@@ -343,10 +343,6 @@ def build_config(reader: GGUFReader, arch: str) -> dict[str, Any]:
         ctx_length = 4096
         _warn("context_length", 4096)
 
-    rope_dim = get_metadata_int(reader, "llama.rope.dimension_count") or get_metadata_int(
-        reader, f"{arch}.rope.dimension_count"
-    ) or get_metadata_int(reader, f"{arch}.attention.key_length") or (hidden_size // num_heads)
-
     rope_theta = get_metadata_float(reader, "llama.rope.freq_base") or get_metadata_float(
         reader, f"{arch}.rope.freq_base"
     )
@@ -761,7 +757,7 @@ def extract_tokenizer(reader: GGUFReader, output_dir: Path, arch: str = "llama")
 
     with open(output_dir / "tokenizer_config.json", "w") as f:
         json.dump(tokenizer_config, f, indent=2, ensure_ascii=False)
-    print(f"  ✓ Saved tokenizer_config.json")
+    print("  ✓ Saved tokenizer_config.json")
 
     # --- special_tokens_map.json ---
     special_tokens = {
@@ -774,7 +770,7 @@ def extract_tokenizer(reader: GGUFReader, output_dir: Path, arch: str = "llama")
 
     with open(output_dir / "special_tokens_map.json", "w") as f:
         json.dump(special_tokens, f, indent=2, ensure_ascii=False)
-    print(f"  ✓ Saved special_tokens_map.json")
+    print("  ✓ Saved special_tokens_map.json")
 
     # --- vocab.json (word → id mapping) ---
     vocab = {}
@@ -807,7 +803,7 @@ def extract_tokenizer(reader: GGUFReader, output_dir: Path, arch: str = "llama")
     if tokenizer_json:
         with open(output_dir / "tokenizer.json", "w") as f:
             json.dump(tokenizer_json, f, indent=2, ensure_ascii=False)
-        print(f"  ✓ Saved tokenizer.json")
+        print("  ✓ Saved tokenizer.json")
 
 
 def _build_tokenizer_json(
@@ -825,16 +821,8 @@ def _build_tokenizer_json(
     for i, token in enumerate(tokens):
         vocab[token] = i
 
-    # Token type mapping: 1=normal, 2=unknown, 3=control, 4=user_defined, 5=unused, 6=byte
-    token_type_map = {
-        1: "Normal",
-        2: "Unknown",
-        3: "Control",
-        4: "UserDefined",
-        5: "Unused",
-        6: "Byte",
-    }
-
+    # Token type codes: 1=normal, 2=unknown, 3=control, 4=user_defined, 5=unused, 6=byte
+    # (mapping kept as a comment; token_types per-token is consumed below)
     added_tokens = []
     normal_tokens = []
     for i, token in enumerate(tokens):
@@ -1060,7 +1048,6 @@ def extract_and_convert_weights(
             return 0
         path = output_dir / _shard_filename(shard_idx, total_shards)
         save_safetensors(shard_weights, str(path))
-        n_keys = len(shard_weights)
         n_bytes = sum(arr.nbytes for arr in shard_weights.values())
         shard_weights.clear()
         gc.collect()
@@ -1238,7 +1225,7 @@ def convert(gguf_path: str, output_dir: str, dtype: str = "float16") -> bool:
     model_name = gguf_file.stem
 
     print("=" * 60)
-    print(f"GGUF → MLX Converter v2.0")
+    print("GGUF → MLX Converter v2.0")
     print(f"  Model: {model_name}")
     print(f"  Output: {output_path}")
     print("=" * 60)
@@ -1310,7 +1297,7 @@ def convert(gguf_path: str, output_dir: str, dtype: str = "float16") -> bool:
     extract_tokenizer(reader, output_path, arch)
 
     # Step 4: Extract, dequantize, and convert weights
-    print(f"\n[4/5] Extracting and converting weights...")
+    print("\n[4/5] Extracting and converting weights...")
     try:
         extract_and_convert_weights(reader, arch, output_path, dtype)
     except Exception as e:
@@ -1318,11 +1305,11 @@ def convert(gguf_path: str, output_dir: str, dtype: str = "float16") -> bool:
         return False
 
     # Step 5: Verify output
-    print(f"\n[5/5] Finalizing...")
+    print("\n[5/5] Finalizing...")
     # Index file already created by extract_and_convert_weights
     index_path = output_path / "model.safetensors.index.json"
     if not index_path.exists():
-        print(f"❌ model.safetensors.index.json was not created")
+        print("❌ model.safetensors.index.json was not created")
         return False
 
     with open(index_path) as f:
@@ -1335,7 +1322,7 @@ def convert(gguf_path: str, output_dir: str, dtype: str = "float16") -> bool:
     print("✅ Conversion complete!")
     print(f"  Output directory: {output_path}")
     print(f"  Architecture:     {arch} → {hf_type}")
-    print(f"  Files generated:")
+    print("  Files generated:")
     for f_path in sorted(output_path.iterdir()):
         size = f_path.stat().st_size
         if size > 1_000_000_000:
