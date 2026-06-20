@@ -23,8 +23,9 @@ uv.lock
 .mypy_cache/
 .ruff_cache/
 
-# Tracing artifacts (regenerable: synth via make_synth_trace.py, smoke via run_trace_task_suite.sh)
+# Tracing artifacts (regenerable: synth via make_synth_trace.py, smoke via run_trace_task_suite.sh, batch via run_trace_suite_batched.sh)
 traces/synth/
 traces/smoke/
+traces/batch/
 *.run.log
 reap37_download.log

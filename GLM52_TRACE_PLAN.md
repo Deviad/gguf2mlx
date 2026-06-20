@@ -535,6 +535,51 @@ original clean sample); **generation entropy 2.5–2.98** (was 0) with distinct
 softmax weights `[0.569, 0.819, 0.750, …]`, 0 bad records in both phases,
 0 dropped, 32 layers captured (was 4).
 
+### 2026-06-20 — Phase 2b multilingual routing study (first real results)
+
+Status: **DONE.** Ran the 7-language × 7-domain multilingual routing study
+against the real mixed GLM-5.2 model using the new batched tracer mode
+(model loads once, KV cache cleared between prompts). One process, 49 prompts,
+**180,457 routing records**, 0 dropped, 75 layers (3..77), 12.1 min wall
+(vs ~80 min under the old per-prompt-reload wrapper — 6.6x faster).
+
+Artifacts:
+- `scripts/tracing/run_trace_suite_batched.sh` (filter → batched JSONL → one binary run → analyzer)
+- `traces/batch/multilingual_7x7/` (49 `<test_id>-<lang>.jsonl` + sidecars)
+- `reports/glm52_multilingual_routing_report.md` + `_summary.json`
+
+Headline findings:
+
+1. **Router entropy is ~uniform** (2.74–2.83 bits across all 7 tasks × 7
+   languages; max spread only ~0.09 bits). The router always spreads probability
+   broadly across 8 experts. Minor: math lowest (2.74), cybersecurity highest
+   (2.83); English lowest (2.73), German highest (2.81). So routing *determinism*
+   is NOT the specialization axis — it's WHICH experts are selected, not how
+   peaked the distribution is.
+
+2. **Language conditioning is strong and structured** (the headline):
+   - Chinese (zh) shares ZERO top experts with any Latin-script language — all 6
+     zh-pair Jaccard = 0.0. Completely disjoint expert populations.
+   - Romance languages cluster: es|pt = 0.43 (highest overlap), es|fr=es|it=0.18,
+     fr|it=fr|pt=it|pt=0.25.
+   - Germanic/Latin split: de|en = 0.0 (disjoint!); en shares little with all
+     others (0.05–0.18).
+   - → GLM-5.2 routes through substantially different expert sets per language
+     family, with a hard zh/non-zh boundary.
+
+3. **Task conditioning is moderate**: coding|computer_science = 0.43 (related
+   domains overlap), coding|engineering = 0.0 (disjoint), chemistry|math = 0.33.
+   Domain similarity is reflected in routing overlap, but less sharply than
+   language family.
+
+4. **Expert specialization**: engineering + physics have the most unique
+   top-N (0.5 each); computer_science the least (0.1 — borrows from coding).
+
+5. **Prefill vs generation are near-disjoint** (Jaccard 0.05): prefill favors
+   experts #169,#247,#140,#99,#106…; generation favors #39,#221,#23,#171….
+   Strong phase-conditioned signal — parallel multi-token prefill and
+   single-token decode use different expert circuits.
+
 ### 2026-06-20 — Phase 1 implemented & verified
 
 Status: **DONE.** Python framework (`src/gguf2mlx/tracing/`), CLI scripts, tests
